@@ -10,7 +10,10 @@ const getInitialUser = () => {
   }
 };
 
-const initialUser = getInitialUser();
+// Sessions saved without a token (from before the backend login) cannot call the
+// API, so they are treated as logged out and the user has to sign in again.
+const storedUser = getInitialUser();
+const initialUser = storedUser?.token ? storedUser : null;
 
 const initialState = {
   user: initialUser,

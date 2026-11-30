@@ -1,11 +1,11 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { ErrorMessage } from "../../../components/ErrorMessage.jsx";
 import { useAuth } from "../../../hooks/hooks";
-import users from "../../../api/db/users.json";
+import { registerCoder } from "../../../api/authApi";
 
 const signUpSchema = z.object({
   firstName: z.string().min(2, "First name must be at least 2 characters"),
@@ -16,12 +16,13 @@ const signUpSchema = z.object({
 
 const SignUp = () => {
   const navigate = useNavigate();
-  const { isAuthenticated, signup } = useAuth();
+  const { isAuthenticated } = useAuth();
+  const [serverError, setServerError] = useState("");
 
   const {
     register,
     handleSubmit,
-    formState: { errors },
+    formState: { errors, isSubmitting },
   } = useForm({
     resolver: zodResolver(signUpSchema),
   });
@@ -33,38 +34,32 @@ const SignUp = () => {
     }
   }, [isAuthenticated, navigate]);
 
-  const onSubmit = (data) => {
-    const newUser = {
-      firstName: data.firstName,
-      lastName: data.lastName,
-      email: data.email,
-      password: data.password,
-      avatar:
-        `${data.firstName?.[0] || ""}${data.lastName?.[0] || ""}`.toUpperCase(),
-      bio: "",
-      rank: 1,
-      completed: [],
-    };
-
-    users.push(newUser);
-
+  const onSubmit = async (data) => {
+    setServerError("");
     try {
-      const storedUsers = JSON.parse(
-        localStorage.getItem("registered_users") || "[]",
-      );
-      storedUsers.push(newUser);
-      localStorage.setItem("registered_users", JSON.stringify(storedUsers));
-    } catch (e) {
-      console.error("Failed to persist user in localStorage:", e);
+      // Create the account in the backend. It has to be verified through the
+      // link in the verification email before the first login is possible.
+      await registerCoder(data);
+      navigate("/auth/sign_in", {
+        replace: true,
+        state: { registeredEmail: data.email },
+      });
+    } catch (error) {
+      setServerError(error.message);
     }
-
-    signup(newUser);
-    navigate("/", { replace: true });
   };
 
   return (
     <>
       <h1 className="text-plum text-3xl py-8"> Join Coders Now!</h1>
+
+      {serverError && (
+        <div className="w-full px-8">
+          <p className="bg-red-100 border border-red-300 text-red-700 px-4 py-2 rounded text-sm text-center">
+            {serverError}
+          </p>
+        </div>
+      )}
 
       <form
         onSubmit={handleSubmit(onSubmit)}
@@ -105,6 +100,7 @@ const SignUp = () => {
 
         <button
           type="submit"
+          disabled={isSubmitting}
           className="bg-[#3B82F7] hover:bg-blue-600 text-white rounded-lg px-4 py-6 w-full border-0 font-medium transition cursor-pointer"
         >
           Sign up

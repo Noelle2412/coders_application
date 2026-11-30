@@ -83,6 +83,15 @@ const SignIn = () => {
     <>
       <h1 className="text-plum text-3xl py-8"> Join Coders Now!</h1>
 
+      {location.state?.registeredEmail && !authError && (
+        <div className="w-full px-8">
+          <p className="bg-green-100 border border-green-300 text-green-800 px-4 py-2 rounded text-sm text-center">
+            Account created for {location.state.registeredEmail}. Please verify
+            your email address using the link we sent you, then sign in.
+          </p>
+        </div>
+      )}
+
       {authError && (
         <div className="w-full px-8">
           <p className="bg-red-100 border border-red-300 text-red-700 px-4 py-2 rounded text-sm text-center">
