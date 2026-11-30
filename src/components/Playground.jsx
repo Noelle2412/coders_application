@@ -5,29 +5,47 @@ import { javascript } from "@codemirror/lang-javascript";
 import { python } from "@codemirror/lang-python";
 import { useTheme } from "../hooks/hooks";
 
-let tests = [
-  {
-    id: 1,
-    input: {}, // Not used here
-    inputText: `[1, 2, 3]`,
-    output: {}, // Not used here
-    outputText: `6`,
-  },
-  {
-    id: "test_2",
-    input: {}, // Not used here
-    inputText: `[2, 3]`,
-    output: {}, // Not used here
-    outputText: `5`,
-  },
-];
+// The UI names the languages "javascript"/"python", the API uses "js"/"py"
+const API_LANGUAGE = { javascript: "js", python: "py" };
+const UI_LANGUAGE = { js: "javascript", py: "python" };
 
-const Playground = () => {
-  const [value, setValue] = useState("");
+const getStarterCode = (challenge, language) =>
+  challenge.code?.code_text?.find((c) => c.language === API_LANGUAGE[language])
+    ?.text ?? "";
+
+const formatTests = (challenge) =>
+  (challenge.tests || []).map((test, index) => ({
+    id: index,
+    inputText: test.inputs
+      .map((input) => `${input.name} = ${JSON.stringify(input.value)}`)
+      .join(", "),
+    outputText: JSON.stringify(test.output),
+  }));
+
+const Playground = ({ challenge }) => {
+  const submission = challenge.submission;
+  const tests = formatTests(challenge);
+
+  // Initialise the workspace: the coder's previous submission if there is one,
+  // otherwise the starter code of the challenge.
+  const [language, setLanguage] = useState(
+    UI_LANGUAGE[submission?.language] ?? "javascript",
+  );
+  const [value, setValue] = useState(
+    submission?.code ?? getStarterCode(challenge, language),
+  );
   const onChange = useCallback((val) => {
     setValue(val);
   }, []);
-  const [language, setLanguage] = useState("javascript");
+
+  const handleLanguageChange = (newLanguage) => {
+    setLanguage(newLanguage);
+    setValue(
+      submission && submission.language === API_LANGUAGE[newLanguage]
+        ? submission.code
+        : getStarterCode(challenge, newLanguage),
+    );
+  };
   const [fontSize, setFontSize] = useState(12);
   const [selectedCase, setSelectedCase] = useState(0);
   const { isDark } = useTheme();
@@ -68,7 +86,8 @@ const Playground = () => {
                   Language
                 </label>
                 <select
-                  onChange={(e) => setLanguage(e.target.value)}
+                  onChange={(e) => handleLanguageChange(e.target.value)}
+                  value={language}
                   name="language"
                   id="language"
                   className="py-1 px-3 border border-gray-500 rounded-md">
@@ -99,6 +118,7 @@ const Playground = () => {
           <h3 className="text-sm font-medium w-fit border-b-2 border-gray-800 pb-1">
             Testcases
           </h3>
+          {tests.length === 0 && <p className="mt-6">No test cases.</p>}
           <ul className="flex flex-row gap-4 mt-6">
             {tests.map((test, index) => (
               <li key={test.id}>
@@ -112,16 +132,18 @@ const Playground = () => {
             ))}
           </ul>
 
-          <div className="flex flex-col gap-2 my-6">
-            <div>Input:</div>
-            <div className="bg-navbar w-full rounded-md p-2">
-              {tests[selectedCase].inputText}
+          {tests[selectedCase] && (
+            <div className="flex flex-col gap-2 my-6">
+              <div>Input:</div>
+              <div className="bg-navbar w-full rounded-md p-2">
+                {tests[selectedCase].inputText}
+              </div>
+              <div className="text-sm">Expected output:</div>
+              <div className="bg-navbar w-full rounded-md p-2">
+                {tests[selectedCase].outputText}
+              </div>
             </div>
-            <div className="text-sm">Expected output:</div>
-            <div className="bg-navbar w-full rounded-md p-2">
-              {tests[selectedCase].outputText}
-            </div>
-          </div>
+          )}
 
           <button
             className="bg-navbar p-2 pb-1 absolute right-4 rounded-md"

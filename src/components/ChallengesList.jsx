@@ -3,40 +3,9 @@ import { LuFileSpreadsheet } from "react-icons/lu";
 import { FaRegHourglass } from "react-icons/fa";
 import { IconContext } from "react-icons/lib";
 import { useState } from "react";
-import { useTheme } from "../hooks/hooks";
-
-const challenges = [
-  {
-    id: 145,
-    title: "Two-sum",
-    description: "...", // Not used here
-    category: "Data structure",
-    Difficulty: "Easy",
-    status: "Completed",
-    solutionRate: "45%",
-    maintainer: "Goerge Harvy", // Not used here
-  },
-  {
-    id: 146,
-    title: "Fibonatci series",
-    description: "...", // Not used here
-    category: "Data structure",
-    Difficulty: "Moderate",
-    status: "Attempted",
-    solutionRate: "45%",
-    maintainer: "Goerge Harvy", // Not used here
-  },
-  {
-    id: 147,
-    title: "Skyline problem",
-    description: "...", // Not used here
-    category: "Data structure",
-    Difficulty: "Moderate",
-    status: "Pending",
-    solutionRate: "45%",
-    maintainer: "Goerge Harvy", // Not used here
-  },
-];
+import { Link } from "react-router-dom";
+import { useAuth, useTheme } from "../hooks/hooks";
+import { useGetChallengesQuery } from "../redux/api/gqlApi";
 
 function Tooltip({ text, children }) {
   const [visible, setVisible] = useState(false);
@@ -58,8 +27,35 @@ function Tooltip({ text, children }) {
   );
 }
 
-const ChallengesList = () => {
+const ChallengesList = ({ category = null }) => {
   const { isDark } = useTheme();
+  const { token } = useAuth();
+  // Challenges are tailored to the logged in coder (status, solution rate), so the
+  // token is required; the category filter is sent to the server.
+  const {
+    data: challenges = [],
+    isLoading,
+    isError,
+    error,
+  } = useGetChallengesQuery({ category }, { skip: !token });
+
+  if (!token) {
+    return <p>Please sign in to see the challenges.</p>;
+  }
+  if (isLoading) {
+    return <p>Loading challenges...</p>;
+  }
+  if (isError) {
+    return (
+      <p className="text-red-500">
+        Could not load challenges: {error?.message || "unknown error"}
+      </p>
+    );
+  }
+  if (challenges.length === 0) {
+    return <p>No challenges found.</p>;
+  }
+
   return (
     <table className="text-center">
       <thead className="bg-navbar">
@@ -84,10 +80,10 @@ const ChallengesList = () => {
       <tbody>
         {challenges.map((challenge) => {
           return (
-            <tr className="border-b border-navbar" key={challenge.id}>
+            <tr className="border-b border-navbar" key={challenge._id}>
               <td
                 className="pt-3 pb-2 flex justify-center"
-                key={challenge.id + ": Status"}>
+                key={challenge._id + ": Status"}>
                 <Tooltip text={challenge.status}>
                   {challenge.status === "Completed" ? (
                     <IconContext.Provider
@@ -125,17 +121,21 @@ const ChallengesList = () => {
                   )}
                 </Tooltip>
               </td>
-              <td className="pt-3 pb-2" key={challenge.id + ": Title"}>
-                {challenge.title}
+              <td className="pt-3 pb-2" key={challenge._id + ": Title"}>
+                <Link
+                  to={`/workspace/${challenge._id}`}
+                  className="hover:underline">
+                  {challenge.title}
+                </Link>
               </td>
-              <td className="pt-3 pb-2" key={challenge.id + ": Category"}>
+              <td className="pt-3 pb-2" key={challenge._id + ": Category"}>
                 {challenge.category}
               </td>
-              <td className="pt-3 pb-2" key={challenge.id + ": Difficulty"}>
-                {challenge.Difficulty}
+              <td className="pt-3 pb-2" key={challenge._id + ": Difficulty"}>
+                {challenge.level}
               </td>
-              <td className="pt-3 pb-2" key={challenge.id + ": Solution Rate"}>
-                {challenge.solutionRate}
+              <td className="pt-3 pb-2" key={challenge._id + ": Solution Rate"}>
+                {`${Math.round(challenge.solution_rate ?? 0)}%`}
               </td>
             </tr>
           );

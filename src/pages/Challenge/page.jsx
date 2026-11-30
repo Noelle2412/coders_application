@@ -1,42 +1,39 @@
+import { useParams } from "react-router-dom";
+import Split from "@uiw/react-split";
 import ChallengeDescription from "../../components/ChallengeDescription";
 import Playground from "../../components/Playground";
-import Split from "@uiw/react-split";
-
-let challenge = {
-  id: 123,
-  title: "Two-sum",
-  description: `### Problem Statement:
-Given an array of integers \`nums\` and an integer \`target\`, return
-indices of the two numbers such that they add up to \`target\`. You
-may assume that each input would have exactly one solution, and you
-may not use the same element twice. You can return the answer in any
-order.
-### Example:
-Input: \`nums = [2,7,11,15]\`, \`target = 9\`
-Output: \`[0,1]\`
-Explanation: \`nums[0] + nums[1] = 2 + 7 = 9\`, so the answer is
-\`[0,1]\`.
-### Constraints:
-- \`2 <= nums.length <= 10^4\`
-- \`-10^9 <= nums[i] <= 10^9\`
-- \`-10^9 <= target <= 10^9\`
-- Only one valid answer exists.
-### Approach:
-A brute force approach involves iterating through the array and
-checking every pair of elements to see if their sum equals the
-target. However, this approach would have a time complexity of
-O(n^2). A more efficient approach involves using a hash table (or
-dictionary in Python) to store the indices of the elements as we
-iterate through the array. This way, we can check if the complement
-of the current element (target - current element) exists in the hash
-table in constant time, reducing the time complexity to O(n).`,
-};
+import { useAuth } from "../../hooks/hooks";
+import { useGetChallengeByIdQuery } from "../../redux/api/gqlApi";
 
 const Challenge = () => {
+  const { challengeId } = useParams();
+  const { token } = useAuth();
+  const {
+    data: challenge,
+    isLoading,
+    isError,
+    error,
+  } = useGetChallengeByIdQuery(challengeId, { skip: !token });
+
+  if (!token) {
+    return <p className="p-4">Please sign in to open a challenge.</p>;
+  }
+  if (isLoading) {
+    return <p className="p-4">Loading challenge...</p>;
+  }
+  if (isError || !challenge) {
+    return (
+      <p className="p-4 text-red-500">
+        Could not load the challenge: {error?.message || "unknown error"}
+      </p>
+    );
+  }
+
   return (
     <Split mode="horizontal" visible={true} className="p-4">
       <ChallengeDescription challenge={challenge} />
-      <Playground />
+      {/* key: reset the editor state when another challenge is opened */}
+      <Playground key={challenge._id} challenge={challenge} />
     </Split>
   );
 };

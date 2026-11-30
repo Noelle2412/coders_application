@@ -14,6 +14,7 @@ const initialUser = getInitialUser();
 
 const initialState = {
   user: initialUser,
+  token: initialUser?.token ?? null,
   isAuthenticated: !!initialUser,
 };
 
@@ -23,6 +24,7 @@ const authSlice = createSlice({
   reducers: {
     signup: (state, action) => {
       state.user = action.payload;
+      state.token = action.payload?.token ?? null;
       state.isAuthenticated = true;
       try {
         localStorage.setItem("current_user", JSON.stringify(action.payload));
@@ -32,6 +34,7 @@ const authSlice = createSlice({
     },
     signin: (state, action) => {
       state.user = action.payload;
+      state.token = action.payload?.token ?? null;
       state.isAuthenticated = true;
       try {
         localStorage.setItem("current_user", JSON.stringify(action.payload));
@@ -41,6 +44,7 @@ const authSlice = createSlice({
     },
     signout: (state) => {
       state.user = null;
+      state.token = null;
       state.isAuthenticated = false;
       try {
         localStorage.removeItem("current_user");

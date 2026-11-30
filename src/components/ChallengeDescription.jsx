@@ -9,7 +9,7 @@ const ChallengeDescription = ({ challenge }) => {
   return (
     <div>
       <h2 className="text-4xl p-2 pb-8">{challenge.title}</h2>
-      <MarkdownPreview style={style} source={challenge.description} />
+      <MarkdownPreview style={style} source={challenge.description || ""} />
     </div>
   );
 };

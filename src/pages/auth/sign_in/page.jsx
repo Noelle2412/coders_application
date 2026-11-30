@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { ErrorMessage } from "../../../components/ErrorMessage";
 import { useAuth } from "../../../hooks/hooks";
-import users from "../../../api/db/users.json";
+import { loginCoder } from "../../../api/authApi";
 
 const SignIn = () => {
   const navigate = useNavigate();
@@ -15,6 +15,7 @@ const SignIn = () => {
   });
   const [errors, setErrors] = useState({});
   const [authError, setAuthError] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Redirect if user is already authenticated
   useEffect(() => {
@@ -52,7 +53,7 @@ const SignIn = () => {
     return Object.keys(newErrors).length === 0;
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setAuthError("");
 
@@ -60,23 +61,21 @@ const SignIn = () => {
       return;
     }
 
-    const storedUsers = JSON.parse(
-      localStorage.getItem("registered_users") || "[]",
-    );
-    const allUsers = [...users, ...storedUsers];
-
-    const matchedUser = allUsers.find(
-      (user) =>
-        user.email.toLowerCase() === formData.email.trim().toLowerCase() &&
-        String(user.password) === String(formData.password),
-    );
-
-    if (matchedUser) {
-      signin(matchedUser);
+    setIsSubmitting(true);
+    try {
+      // Login stays a REST call; the returned token is stored in the redux store and
+      // sent as "Authorization: Bearer <token>" with every GraphQL request.
+      const { token, user } = await loginCoder(
+        formData.email.trim(),
+        formData.password,
+      );
+      signin({ ...user, token });
       const destination = location.state?.from?.pathname || "/";
       navigate(destination, { replace: true });
-    } else {
-      setAuthError("Invalid email or password. Please try again.");
+    } catch (error) {
+      setAuthError(error.message || "Invalid email or password. Please try again.");
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -119,6 +118,7 @@ const SignIn = () => {
 
         <button
           type="submit"
+          disabled={isSubmitting}
           className="bg-[#3B82F7] hover:bg-blue-600 text-white rounded-lg px-4 py-6 w-full border-0 font-medium transition cursor-pointer"
         >
           Sign In
