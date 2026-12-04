@@ -22,19 +22,21 @@ const authSlice = createSlice({
   initialState,
   reducers: {
     signup: (state, action) => {
-      state.user = action.payload;
+      const userData = action.payload?.data ?? action.payload;
+      state.user = userData;
       state.isAuthenticated = true;
       try {
-        localStorage.setItem("current_user", JSON.stringify(action.payload));
+        localStorage.setItem("current_user", JSON.stringify(userData));
       } catch (e) {
         console.error("Failed to save user to localStorage:", e);
       }
     },
     signin: (state, action) => {
-      state.user = action.payload;
+      const userData = action.payload?.data ?? action.payload;
+      state.user = userData;
       state.isAuthenticated = true;
       try {
-        localStorage.setItem("current_user", JSON.stringify(action.payload));
+        localStorage.setItem("current_user", JSON.stringify(userData));
       } catch (e) {
         console.error("Failed to save user to localStorage:", e);
       }

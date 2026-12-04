@@ -1,12 +1,7 @@
+import { useEffect, useState } from "react";
 import HeatMap from "@uiw/react-heat-map";
 import { useTheme } from "../hooks/hooks";
-const dates = [
-  { date: "2026/03/12", count: 2 },
-  { date: "2026/04/26", count: 25 },
-  { date: "2026/06/06", count: 12 },
-  { date: "2026/07/12", count: 34 },
-  { date: "2026/08/23", count: 7 },
-];
+import { apiRequest } from "../api/client";
 
 const pannelColor = {
   dark: {
@@ -29,6 +24,36 @@ const pannelColor = {
 
 const SubmissionStrikes = () => {
   const { isDark } = useTheme();
+  const [dates, setDates] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let isMounted = true;
+
+    const fetchHeatmap = async () => {
+      try {
+        const data = await apiRequest("/stats/heatmap");
+        if (isMounted) {
+          const list = Array.isArray(data) ? data : data.heatmap || data.dates || [];
+          setDates(list);
+        }
+      } catch (err) {
+        if (isMounted) {
+          setError(err.message || "Failed to load heatmap data.");
+        }
+      } finally {
+        if (isMounted) {
+          setIsLoading(false);
+        }
+      }
+    };
+
+    fetchHeatmap();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   const startDate = new Date();
   startDate.setFullYear(startDate.getFullYear() - 1);
@@ -36,17 +61,23 @@ const SubmissionStrikes = () => {
   return (
     <div className="shadow-2xl rounded-lg bg-app p-4 flex flex-col align-center">
       <h2 className="text-2xl text-center">Your coding streaks</h2>
-      <div className="w-full overflow-x-auto">
-        <HeatMap
-          value={dates}
-          width={570}
-          rectSize={8}
-          startDate={startDate}
-          endDate={new Date()}
-          style={{ color: isDark ? "#fff" : "#000" }}
-          panelColors={isDark ? pannelColor.dark : pannelColor.light}
-        />
-      </div>
+      {isLoading ? (
+        <div className="text-sm text-gray-500 text-center">Loading heatmap...</div>
+      ) : error ? (
+        <div className="text-sm text-red-500 text-center">{error}</div>
+      ) : (
+        <div className="w-full overflow-x-auto">
+          <HeatMap
+            value={dates}
+            width={570}
+            rectSize={8}
+            startDate={startDate}
+            endDate={new Date()}
+            style={{ color: isDark ? "#fff" : "#000" }}
+            panelColors={isDark ? pannelColor.dark : pannelColor.light}
+          />
+        </div>
+      )}
     </div>
   );
 };

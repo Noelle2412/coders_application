@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { ErrorMessage } from "../../../components/ErrorMessage";
 import { useAuth } from "../../../hooks/hooks";
-import users from "../../../api/db/users.json";
+import { apiRequest } from "../../../api/client";
 
 const SignIn = () => {
   const navigate = useNavigate();
@@ -52,7 +52,7 @@ const SignIn = () => {
     return Object.keys(newErrors).length === 0;
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setAuthError("");
 
@@ -60,23 +60,27 @@ const SignIn = () => {
       return;
     }
 
-    const storedUsers = JSON.parse(
-      localStorage.getItem("registered_users") || "[]",
-    );
-    const allUsers = [...users, ...storedUsers];
+    try {
+      const data = await apiRequest("/coders/login", {
+        method: "POST",
+        body: JSON.stringify({
+          email: formData.email.trim(),
+          password: formData.password,
+        }),
+      });
 
-    const matchedUser = allUsers.find(
-      (user) =>
-        user.email.toLowerCase() === formData.email.trim().toLowerCase() &&
-        String(user.password) === String(formData.password),
-    );
+      const loggedInUser = data.data;
+      const userWithToken = data.token
+        ? { ...loggedInUser, token: data.token }
+        : loggedInUser;
 
-    if (matchedUser) {
-      signin(matchedUser);
+      signin(userWithToken);
       const destination = location.state?.from?.pathname || "/";
       navigate(destination, { replace: true });
-    } else {
-      setAuthError("Invalid email or password. Please try again.");
+    } catch (err) {
+      setAuthError(
+        err.message || "Invalid email or password. Please try again.",
+      );
     }
   };
 
@@ -95,8 +99,7 @@ const SignIn = () => {
       <form
         onSubmit={handleSubmit}
         noValidate
-        className="flex flex-col gap-4 w-full px-8"
-      >
+        className="flex flex-col gap-4 w-full px-8">
         <input
           className="bg-coding text-white px-4 py-6 w-full border-0 rounded-md focus:outline-none focus:ring-2 focus:ring-plum"
           type="email"
@@ -119,8 +122,7 @@ const SignIn = () => {
 
         <button
           type="submit"
-          className="bg-[#3B82F7] hover:bg-blue-600 text-white rounded-lg px-4 py-6 w-full border-0 font-medium transition cursor-pointer"
-        >
+          className="bg-[#3B82F7] hover:bg-blue-600 text-white rounded-lg px-4 py-6 w-full border-0 font-medium transition cursor-pointer">
           Sign In
         </button>
       </form>

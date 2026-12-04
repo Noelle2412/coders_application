@@ -2,41 +2,9 @@ import { BsCheck2Circle } from "react-icons/bs";
 import { LuFileSpreadsheet } from "react-icons/lu";
 import { FaRegHourglass } from "react-icons/fa";
 import { IconContext } from "react-icons/lib";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTheme } from "../hooks/hooks";
-
-const challenges = [
-  {
-    id: 145,
-    title: "Two-sum",
-    description: "...", // Not used here
-    category: "Data structure",
-    Difficulty: "Easy",
-    status: "Completed",
-    solutionRate: "45%",
-    maintainer: "Goerge Harvy", // Not used here
-  },
-  {
-    id: 146,
-    title: "Fibonatci series",
-    description: "...", // Not used here
-    category: "Data structure",
-    Difficulty: "Moderate",
-    status: "Attempted",
-    solutionRate: "45%",
-    maintainer: "Goerge Harvy", // Not used here
-  },
-  {
-    id: 147,
-    title: "Skyline problem",
-    description: "...", // Not used here
-    category: "Data structure",
-    Difficulty: "Moderate",
-    status: "Pending",
-    solutionRate: "45%",
-    maintainer: "Goerge Harvy", // Not used here
-  },
-];
+import { apiRequest } from "../api/client";
 
 function Tooltip({ text, children }) {
   const [visible, setVisible] = useState(false);
@@ -60,6 +28,44 @@ function Tooltip({ text, children }) {
 
 const ChallengesList = () => {
   const { isDark } = useTheme();
+  const [challenges, setChallenges] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let isMounted = true;
+
+    const fetchChallenges = async () => {
+      try {
+        const data = await apiRequest("/challenges/");
+        if (isMounted) {
+          const list = Array.isArray(data) ? data : data.challenges || [];
+          setChallenges(list);
+        }
+      } catch (err) {
+        if (isMounted) {
+          setError(err.message || "Failed to load challenges.");
+        }
+      } finally {
+        if (isMounted) {
+          setIsLoading(false);
+        }
+      }
+    };
+
+    fetchChallenges();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  if (isLoading) {
+    return <div className="text-sm text-gray-500">Loading challenges...</div>;
+  }
+
+  if (error) {
+    return <div className="text-sm text-red-500">{error}</div>;
+  }
   return (
     <table className="text-center">
       <thead className="bg-navbar">

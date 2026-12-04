@@ -1,11 +1,11 @@
-import { useEffect } from "react";
+import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { ErrorMessage } from "../../../components/ErrorMessage.jsx";
 import { useAuth } from "../../../hooks/hooks";
-import users from "../../../api/db/users.json";
+import { apiRequest } from "../../../api/client";
 
 const signUpSchema = z.object({
   firstName: z.string().min(2, "First name must be at least 2 characters"),
@@ -17,6 +17,7 @@ const signUpSchema = z.object({
 const SignUp = () => {
   const navigate = useNavigate();
   const { isAuthenticated, signup } = useAuth();
+  const [authError, setAuthError] = useState("");
 
   const {
     register,
@@ -33,44 +34,47 @@ const SignUp = () => {
     }
   }, [isAuthenticated, navigate]);
 
-  const onSubmit = (data) => {
-    const newUser = {
-      firstName: data.firstName,
-      lastName: data.lastName,
-      email: data.email,
-      password: data.password,
-      avatar:
-        `${data.firstName?.[0] || ""}${data.lastName?.[0] || ""}`.toUpperCase(),
-      bio: "",
-      rank: 1,
-      completed: [],
-    };
-
-    users.push(newUser);
-
+  const onSubmit = async (data) => {
+    setAuthError("");
     try {
-      const storedUsers = JSON.parse(
-        localStorage.getItem("registered_users") || "[]",
-      );
-      storedUsers.push(newUser);
-      localStorage.setItem("registered_users", JSON.stringify(storedUsers));
-    } catch (e) {
-      console.error("Failed to persist user in localStorage:", e);
-    }
+      const response = await apiRequest("/coders/registration", {
+        method: "POST",
+        body: JSON.stringify({
+          firstName: data.firstName,
+          lastName: data.lastName,
+          email: data.email,
+          password: data.password,
+        }),
+      });
 
-    signup(newUser);
-    navigate("/", { replace: true });
+      const createdUser = response.data;
+      const userWithToken = response.token
+        ? { ...createdUser, token: response.token }
+        : createdUser;
+
+      signup(userWithToken);
+      navigate("/", { replace: true });
+    } catch (err) {
+      setAuthError(err.message || "Registration failed. Please try again.");
+    }
   };
 
   return (
     <>
       <h1 className="text-plum text-3xl py-8"> Join Coders Now!</h1>
 
+      {authError && (
+        <div className="w-full px-8">
+          <p className="bg-red-100 border border-red-300 text-red-700 px-4 py-2 rounded text-sm text-center">
+            {authError}
+          </p>
+        </div>
+      )}
+
       <form
         onSubmit={handleSubmit(onSubmit)}
         noValidate
-        className="flex flex-col gap-4 w-full px-8"
-      >
+        className="flex flex-col gap-4 w-full px-8">
         <input
           className="bg-coding text-white px-4 py-6 w-full border-0 rounded-md focus:outline-none focus:ring-2 focus:ring-plum"
           type="text"
@@ -105,8 +109,7 @@ const SignUp = () => {
 
         <button
           type="submit"
-          className="bg-[#3B82F7] hover:bg-blue-600 text-white rounded-lg px-4 py-6 w-full border-0 font-medium transition cursor-pointer"
-        >
+          className="bg-[#3B82F7] hover:bg-blue-600 text-white rounded-lg px-4 py-6 w-full border-0 font-medium transition cursor-pointer">
           Sign up
         </button>
       </form>

@@ -1,7 +1,8 @@
 import { useState, useRef } from "react";
 import { useAuth } from "../hooks/hooks";
-import users from "../api/db/users.json";
 import { renderAvatar } from "../../utils/RenderAvatar";
+
+const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:3000";
 
 const UserProfile = () => {
   const { user, signin } = useAuth();
@@ -14,43 +15,51 @@ const UserProfile = () => {
   const [avatar, setAvatar] = useState(user?.avatar || null);
   const [rank] = useState(user?.rank || 1);
   const [successMessage, setSuccessMessage] = useState("");
+  const [errorMessage, setErrorMessage] = useState("");
+  const [isUpdating, setIsUpdating] = useState(false);
 
   const fileInputRef = useRef(null);
 
-  const saveUserData = (updatedUser) => {
-    // 1. Update in-memory users.json
-    const userIndex = users.findIndex(
-      (u) => u.email?.toLowerCase() === updatedUser.email?.toLowerCase(),
-    );
-    if (userIndex !== -1) {
-      users[userIndex] = { ...users[userIndex], ...updatedUser };
-    } else {
-      users.push(updatedUser);
-    }
+  const updateUserProfile = async (updatedFields) => {
+    setIsUpdating(true);
+    setErrorMessage("");
+    setSuccessMessage("");
 
-    // 2. Update registered_users in localStorage
     try {
-      const storedUsers = JSON.parse(
-        localStorage.getItem("registered_users") || "[]",
-      );
-      const storedIndex = storedUsers.findIndex(
-        (u) => u.email?.toLowerCase() === updatedUser.email?.toLowerCase(),
-      );
-      if (storedIndex !== -1) {
-        storedUsers[storedIndex] = {
-          ...storedUsers[storedIndex],
-          ...updatedUser,
-        };
-      } else {
-        storedUsers.push(updatedUser);
+      const headers = {
+        "Content-Type": "application/json",
+      };
+      if (user?.token) {
+        headers.Authorization = `Bearer ${user.token}`;
       }
-      localStorage.setItem("registered_users", JSON.stringify(storedUsers));
-    } catch (err) {
-      console.error("Failed to update localStorage:", err);
-    }
 
-    // 3. Update Redux store and current_user in localStorage
-    signin(updatedUser);
+      const response = await fetch(`${API_BASE_URL}/coders/${user.id}`, {
+        method: "PATCH",
+        headers,
+        body: JSON.stringify(updatedFields),
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.message || "Failed to update profile.");
+      }
+
+      const data = await response.json().catch(() => ({}));
+      const savedUser = data.user
+        ? { ...user, ...data.user }
+        : { ...user, ...updatedFields };
+
+      // Update Redux store and current_user in localStorage
+      signin(savedUser);
+      setSuccessMessage("Profile updated successfully!");
+      setTimeout(() => {
+        setSuccessMessage("");
+      }, 3000);
+    } catch (err) {
+      setErrorMessage(err.message || "Failed to update profile.");
+    } finally {
+      setIsUpdating(false);
+    }
   };
 
   const handleAvatarChange = (event) => {
@@ -62,13 +71,13 @@ const UserProfile = () => {
       reader.onload = () => {
         const base64Avatar = reader.result;
         setAvatar(base64Avatar);
-
-        const updatedUser = {
-          ...user,
+        updateUserProfile({
+          firstName,
+          lastName,
+          email,
+          bio: about,
           avatar: base64Avatar,
-        };
-
-        saveUserData(updatedUser);
+        });
       };
 
       reader.readAsDataURL(selectedFile);
@@ -81,25 +90,16 @@ const UserProfile = () => {
     }
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
 
-    const updatedUser = {
-      ...user,
+    await updateUserProfile({
       firstName,
       lastName,
       email,
       bio: about,
       avatar,
-      rank,
-    };
-
-    saveUserData(updatedUser);
-
-    setSuccessMessage("Profile updated successfully!");
-    setTimeout(() => {
-      setSuccessMessage("");
-    }, 3000);
+    });
   };
 
   return (
@@ -115,15 +115,13 @@ const UserProfile = () => {
             type="button"
             onClick={handleEditClick}
             aria-label="Upload Avatar"
-            className="absolute bottom-1 right-1 bg-white dark:bg-gray-700 p-1.5 rounded-full shadow-md border hover:bg-gray-100 dark:hover:bg-gray-600 transition cursor-pointer"
-          >
+            className="absolute bottom-1 right-1 bg-white dark:bg-gray-700 p-1.5 rounded-full shadow-md border hover:bg-gray-100 dark:hover:bg-gray-600 transition cursor-pointer">
             <svg
               className="w-4 h-4 text-gray-700 dark:text-gray-200"
               fill="none"
               stroke="currentColor"
               viewBox="0 0 24 24"
-              xmlns="http://www.w3.org/2000/svg"
-            >
+              xmlns="http://www.w3.org/2000/svg">
               <path
                 strokeLinecap="round"
                 strokeLinejoin="round"
@@ -211,11 +209,16 @@ const UserProfile = () => {
               {successMessage}
             </span>
           )}
+          {errorMessage && (
+            <span className="text-sm text-red-600 font-medium">
+              {errorMessage}
+            </span>
+          )}
           <button
             type="submit"
-            className="ml-auto bg-[#3B82F7] hover:bg-blue-600 text-white font-medium px-6 py-2.5 rounded-lg transition cursor-pointer text-sm shadow-sm"
-          >
-            Update
+            disabled={isUpdating}
+            className="ml-auto bg-[#3B82F7] hover:bg-blue-600 disabled:opacity-60 text-white font-medium px-6 py-2.5 rounded-lg transition cursor-pointer text-sm shadow-sm">
+            {isUpdating ? "Updating..." : "Update"}
           </button>
         </div>
       </form>
