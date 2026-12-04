@@ -52,14 +52,18 @@ const Leaderboard = () => {
           </thead>
           <tbody>
             {leaderboardData.map((entry, index) => (
-              <tr key={entry.id || entry._id || index} className="border-b-1 border-navbar">
+              <tr
+                key={entry.id || entry._id || index}
+                className="border-b border-navbar">
                 <td className="py-3">{entry.rank ?? index + 1}</td>
                 <td>
                   {entry.first_name || entry.firstName}{" "}
                   {entry.last_name || entry.lastName}
                 </td>
                 <td>{entry.score}</td>
-                <td>{entry.solved_challenges ?? entry.solvedChallenges ?? 0}</td>
+                <td>
+                  {entry.solved_challenges ?? entry.solvedChallenges ?? 0}
+                </td>
               </tr>
             ))}
           </tbody>

@@ -11,8 +11,9 @@ const UserProfile = () => {
   const [firstName, setFirstName] = useState(user?.firstName || "");
   const [lastName, setLastName] = useState(user?.lastName || "");
   const [email] = useState(user?.email || "");
-  const [about, setAbout] = useState(user?.bio || "");
+  const [about, setAbout] = useState(user?.about || "");
   const [avatar, setAvatar] = useState(user?.avatar || null);
+  const [avatarFile, setAvatarFile] = useState(null);
   const [rank] = useState(user?.rank || 1);
   const [successMessage, setSuccessMessage] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
@@ -20,23 +21,35 @@ const UserProfile = () => {
 
   const fileInputRef = useRef(null);
 
-  const updateUserProfile = async (updatedFields) => {
+  const updateUserProfile = async (fileToUpload = avatarFile) => {
     setIsUpdating(true);
     setErrorMessage("");
     setSuccessMessage("");
 
     try {
-      const headers = {
-        "Content-Type": "application/json",
-      };
+      const formData = new FormData();
+      formData.append("firstName", firstName);
+      formData.append("lastName", lastName);
+      formData.append("email", email);
+      formData.append("about", about);
+      if (fileToUpload) {
+        formData.append("avatar", fileToUpload);
+      }
+
+      const headers = {};
       if (user?.token) {
         headers.Authorization = `Bearer ${user.token}`;
       }
 
-      const response = await fetch(`${API_BASE_URL}/coders/${user.id}`, {
+      const userId = user?._id || user?.id;
+      if (!userId) {
+        throw new Error("User ID is missing. Please sign in again.");
+      }
+
+      const response = await fetch(`${API_BASE_URL}/coders/${userId}`, {
         method: "PATCH",
         headers,
-        body: JSON.stringify(updatedFields),
+        body: formData,
       });
 
       if (!response.ok) {
@@ -45,9 +58,17 @@ const UserProfile = () => {
       }
 
       const data = await response.json().catch(() => ({}));
-      const savedUser = data.user
-        ? { ...user, ...data.user }
-        : { ...user, ...updatedFields };
+      const responseUser = data.data || data.user || data.coder;
+      const savedUser = responseUser
+        ? { ...user, ...responseUser }
+        : {
+            ...user,
+            firstName,
+            lastName,
+            email,
+            about,
+            avatar,
+          };
 
       // Update Redux store and current_user in localStorage
       signin(savedUser);
@@ -66,21 +87,8 @@ const UserProfile = () => {
     const files = event.target.files;
     if (files && files.length > 0) {
       const selectedFile = files[0];
-      const reader = new FileReader();
-
-      reader.onload = () => {
-        const base64Avatar = reader.result;
-        setAvatar(base64Avatar);
-        updateUserProfile({
-          firstName,
-          lastName,
-          email,
-          bio: about,
-          avatar: base64Avatar,
-        });
-      };
-
-      reader.readAsDataURL(selectedFile);
+      setAvatarFile(selectedFile);
+      setAvatar(URL.createObjectURL(selectedFile));
     }
   };
 
@@ -92,14 +100,7 @@ const UserProfile = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-
-    await updateUserProfile({
-      firstName,
-      lastName,
-      email,
-      bio: about,
-      avatar,
-    });
+    await updateUserProfile(avatarFile);
   };
 
   return (
